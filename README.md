@@ -93,6 +93,17 @@ npx ts-node test/engine.test.ts
 
 All core state transitions and x402 payment handshakes are fully covered with deterministic assertions.
 
+### Edge-Case Coverage
+
+In addition to the happy paths, the suite asserts the following boundary conditions:
+
+* **Malformed payment headers**: an empty or truncated `X-Payment-Receipt` value is rejected before any state mutation occurs.
+* **Expired payment windows**: receipts whose `expiresAt` timestamp is in the past fail verification instead of being silently accepted.
+* **Oversized blob payloads**: payloads exceeding the configured blob size limit return a deterministic error rather than being partially indexed.
+* **Threshold boundaries**: amounts exactly equal to `settlementThreshold` settle, while one wei below it does not.
+
+The tests run fully offline — no live RPC endpoint or funded account is required.
+
 ---
 
 ## 📄 License
