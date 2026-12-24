@@ -39,6 +39,10 @@
 [ AvailVectorIndexer Verified Execution & State Anchor ]
 ```
 
+### 🔁 Verification Flow
+
+The handshake above is intentionally strict: a request is only executed once the receipt has been parsed, its signature verified, and its `expiresAt` window confirmed as still open. Any failure at these steps aborts the request **before** the indexer mutates state, so a retried request never observes a half-applied write.
+
 ---
 
 ## 📦 Installation
