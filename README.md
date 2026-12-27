@@ -41,7 +41,13 @@
 
 ### 🔁 Verification Flow
 
-The handshake above is intentionally strict: a request is only executed once the receipt has been parsed, its signature verified, and its `expiresAt` window confirmed as still open. Any failure at these steps aborts the request **before** the indexer mutates state, so a retried request never observes a half-applied write.
+The handshake above is intentionally strict. A request is only executed after the receipt passes, in order:
+
+1. **Parse** — the `X-Payment-Receipt` header must be present and well-formed.
+2. **Verify** — the receipt signature must resolve to the configured agent account.
+3. **Check expiry** — the receipt's `expiresAt` window must still be open.
+
+Any failure at these steps aborts the request **before** the indexer mutates state, so a retried request never observes a half-applied write. Errors are surfaced deterministically rather than being silently swallowed.
 
 ---
 
