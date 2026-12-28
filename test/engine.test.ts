@@ -3,6 +3,16 @@ import { AvailVectorIndexer } from "../src/core/engine";
 import { X402PaymentHandler } from "../src/x402/client";
 import { X402PaymentRequirement } from "../src/types";
 
+/**
+ * Executes the end-to-end test suite for avail-vector-indexer.
+ *
+ * The suite validates three behaviors against a mock configuration:
+ * 1. Unpaid operations are recorded as `PENDING` with generated `op_` identifiers.
+ * 2. `X402PaymentHandler` produces receipts bound to the configured payer and
+ *    verifies them against the original payment requirement.
+ * 3. Operations submitted with a valid receipt transition to `VERIFIED` and are
+ *    reflected in the engine statistics.
+ */
 function runTests() {
   console.log("Running test suite for avail-vector-indexer...");
 
@@ -18,11 +28,14 @@ function runTests() {
   engine.initialize();
 
   // Test 1: Operation processing
+  // An operation without a receipt should be queued as PENDING with a generated id.
   const op = engine.processOperation({ action: "test_inference", query: "kite-protocol" });
   assert.strictEqual(op.status, "PENDING");
   assert.ok(op.id.startsWith("op_"));
 
   // Test 2: x402 receipt generation & verification
+  // The receipt must be payable by the configured account and verify against
+  // the exact requirement it was generated for.
   const handler = new X402PaymentHandler("test-key", config.accountAddress);
   const requirement: X402PaymentRequirement = {
     scheme: "x402",
@@ -40,6 +53,8 @@ function runTests() {
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
   // Test 3: Verified operation processing
+  // Submitting the same operation with a valid receipt should mark it VERIFIED
+  // and increment the verified record count while keeping the total at two.
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 
