@@ -33,6 +33,10 @@ export class X402PaymentHandler {
    * `expiry` parsed as an integer timestamp.
    */
   public parseChallenge(headerValue: string): X402PaymentRequirement {
+    if (typeof headerValue !== "string" || headerValue.trim().length === 0) {
+      throw new Error("x402 challenge header must be a non-empty string");
+    }
+
     const parts = headerValue.split(",").map((s) => s.trim());
     const result: Partial<X402PaymentRequirement> = {
       scheme: "x402",
@@ -41,12 +45,37 @@ export class X402PaymentHandler {
     };
 
     for (const part of parts) {
-      const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+      if (part.length === 0) continue;
+      const separatorIndex = part.indexOf("=");
+      if (separatorIndex <= 0) {
+        throw new Error(`Malformed x402 challenge segment: ${part}`);
+      }
+
+      const key = part.slice(0, separatorIndex).trim();
+      const val = part
+        .slice(separatorIndex + 1)
+        .trim()
+        .replace(/^"|"$/g, "");
+
       if (key === "payee") result.payee = val;
-      if (key === "amount") result.amount = BigInt(val);
+      if (key === "amount") {
+        if (!/^\d+$/.test(val)) {
+          throw new Error(`Invalid x402 amount: ${val}`);
+        }
+        result.amount = BigInt(val);
+      }
       if (key === "token") result.tokenAddress = val;
       if (key === "nonce") result.nonce = val;
-      if (key === "expiry") result.expiry = parseInt(val, 10);
+      if (key === "expiry") {
+        if (!/^\d+$/.test(val)) {
+          throw new Error(`Invalid x402 expiry: ${val}`);
+        }
+        const parsed = parseInt(val, 10);
+        if (!Number.isFinite(parsed)) {
+          throw new Error(`Invalid x402 expiry: ${val}`);
+        }
+        result.expiry = parsed;
+      }
     }
 
     return result as X402PaymentRequirement;
