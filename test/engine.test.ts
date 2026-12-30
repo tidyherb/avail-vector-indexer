@@ -62,6 +62,17 @@ function runTests() {
   assert.strictEqual(stats.totalRecords, 2);
   assert.strictEqual(stats.verifiedCount, 1);
 
+  // Test 4: Expired receipt rejection
+  // A receipt bound to a requirement whose expiry is already in the past must
+  // fail verification, guarding against replay of stale payment proofs.
+  const expiredRequirement: X402PaymentRequirement = {
+    ...requirement,
+    nonce: "nonce-expired-0001",
+    expiry: Date.now() - 1000,
+  };
+  const expiredReceipt = handler.generateReceipt(expiredRequirement);
+  assert.strictEqual(handler.verifyReceipt(expiredReceipt, expiredRequirement), false);
+
   console.log("✅ All avail-vector-indexer test assertions passed successfully!");
 }
 
