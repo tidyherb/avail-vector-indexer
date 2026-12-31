@@ -21,6 +21,14 @@ export class AvailVectorIndexer {
   }
 
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
+    if (payload === null || payload === undefined || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new TypeError("[AvailVectorIndexer] processOperation requires a non-null object payload");
+    }
+
+    if (receipt !== undefined && (receipt === null || typeof receipt !== "object")) {
+      throw new TypeError("[AvailVectorIndexer] processOperation received an invalid receipt");
+    }
+
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
     const payloadStr = JSON.stringify(payload);
     const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
