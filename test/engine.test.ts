@@ -6,16 +6,32 @@ import { X402PaymentRequirement } from "../src/types";
 /**
  * Executes the end-to-end test suite for avail-vector-indexer.
  *
- * The suite validates three behaviors against a mock configuration:
+ * The suite validates four behaviors against a mock configuration:
  * 1. Unpaid operations are recorded as `PENDING` with generated `op_` identifiers.
  * 2. `X402PaymentHandler` produces receipts bound to the configured payer and
  *    verifies them against the original payment requirement.
  * 3. Operations submitted with a valid receipt transition to `VERIFIED` and are
  *    reflected in the engine statistics.
+ * 4. Receipts whose payment requirement has already expired are rejected, so
+ *    stale proofs cannot be replayed.
+ *
+ * The function is self-contained and synchronous: it builds a fresh engine per
+ * run, performs assertions with Node's `assert` module, and throws on the first
+ * failure. It returns `undefined` and relies on the final log line as a success
+ * signal when invoked directly via `ts-node` or a test runner.
  */
 function runTests() {
   console.log("Running test suite for avail-vector-indexer...");
 
+  /**
+   * Mock indexer configuration shared by the engine and the x402 handler.
+   *
+   * - `agentId`: identifier attached to operations processed by the engine.
+   * - `accountAddress`: payer address expected on generated receipts.
+   * - `rpcEndpoint`: placeholder RPC URL; no network calls are made in tests.
+   * - `settlementThreshold`: minimum settlement amount in base units (bigint).
+   * - `timeoutMs`: upper bound for simulated engine operations.
+   */
   const config = {
     agentId: "test-agent-001",
     accountAddress: "0x1111111111111111111111111111111111111111",
@@ -64,7 +80,8 @@ function runTests() {
 
   // Test 4: Expired receipt rejection
   // A receipt bound to a requirement whose expiry is already in the past must
-  // fail verification, guarding against replay of stale payment proofs.
+  // fail verification, guarding against replay of stale payment proofs. Note
+  // that generation itself still succeeds; only verification rejects the proof.
   const expiredRequirement: X402PaymentRequirement = {
     ...requirement,
     nonce: "nonce-expired-0001",
